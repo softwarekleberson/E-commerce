@@ -61,7 +61,7 @@ O [guia de arquitetura](doc/docs/architecture.md) apresenta a visão do sistema 
 
 ### Configurar ambiente
 
-Copie `.env.example` para `.env` e defina os valores exigidos para MySQL, Grafana e assinatura JWT. Não compartilhe credenciais reais.
+Copie `.env.example` para `.env` e defina os valores exigidos para MySQL, Redis, Grafana e assinatura JWT. Não compartilhe credenciais reais.
 
 ```bash
 cp .env.example .env
@@ -76,7 +76,29 @@ Inicie a aplicação em outro terminal:
 
 No Windows, use `mvnw.cmd spring-boot:run`.
 
-As configurações da aplicação ficam em `src/main/resources/application.properties`. O Compose publica MySQL em `3307`, Redis em `6379`, Prometheus em `9090`, Grafana em `3000` e Adminer em `8085`.
+As configurações da aplicação ficam em `src/main/resources/application.properties`. O Compose publica MySQL em `3307`, Redis em `127.0.0.1:6379`, Prometheus em `9090`, Grafana em `3000` e Adminer em `8085`.
+
+### Configurar senha do Redis
+
+Defina `REDIS_PASSWORD` no `.env` com uma senha forte. Ela é usada pelo Redis, pela aplicação Spring Boot e pelo Redis Exporter:
+
+```dotenv
+REDIS_PASSWORD=gere-uma-senha-forte-e-segura
+```
+
+Você pode gerar uma senha aleatória no Linux ou macOS com:
+
+```bash
+printf 'REDIS_PASSWORD=%s\n' "$(openssl rand -hex 32)"
+```
+
+Adicione o resultado ao `.env` sem compartilhar ou versionar o arquivo. Após alterar a senha, reinicie a infraestrutura:
+
+```bash
+docker compose up -d --force-recreate redis redis_exporter
+```
+
+O Redis mantém somente o bind local `127.0.0.1:6379`. O acesso aos dados requer autenticação, e o Redis Exporter usa a mesma senha para coletar métricas no Prometheus.
 
 ### Coletar métricas protegidas da aplicação
 
