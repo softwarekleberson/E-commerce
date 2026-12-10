@@ -2,7 +2,6 @@ package com.cleancode.ecommerce.adm.infra.controller;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -21,7 +20,6 @@ import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/adm")
-@CrossOrigin(origins = "*")
 public class AdmCustomerController {
 
 	private final ListAllCustomers listAllCustomers;

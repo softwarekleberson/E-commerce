@@ -116,6 +116,12 @@ O JWT expira após uma hora (`jwt.expiration-ms`). Execute o utilitário novamen
 
 Com a aplicação em execução, a interface Swagger UI fica em `http://localhost:8080/swagger-ui/index.html` e o documento OpenAPI em `http://localhost:8080/v3/api-docs`.
 
+### Autenticação por cookie
+
+O login (`POST /auth/login`) grava o JWT em um cookie `HttpOnly` chamado `access_token`; o token não é devolvido no JSON. Antes do login e de requisições que alteram dados, o cliente deve chamar `GET /auth/csrf`, enviar o valor `token` retornado no header `X-XSRF-TOKEN` e incluir cookies nas requisições. O logout é feito por `POST /auth/logout`.
+
+Configure `CORS_ALLOWED_ORIGINS` com as origens exatas do frontend, separadas por vírgula. Em produção, use HTTPS e `AUTH_COOKIE_SECURE=true`; `AUTH_COOKIE_SAME_SITE` usa `Lax` por padrão e deve ser `None` apenas quando frontend e API estiverem em sites diferentes. Para `SameSite=None`, `Secure` também precisa estar habilitado. O utilitário de token do Prometheus usa esse mesmo fluxo; o bearer token continua aceito somente nos endpoints do Actuator.
+
 ## Testes e cobertura
 
 Execute os testes com:

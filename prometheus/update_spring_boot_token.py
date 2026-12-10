@@ -1,10 +1,11 @@
 import getpass
+import http.cookiejar
 import json
 import os
 import sys
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import HTTPCookieProcessor, Request, build_opener
 
 
 PROMETHEUS_DIR = Path(__file__).resolve().parent
@@ -34,26 +35,42 @@ def main() -> None:
     if not email or not password:
         raise SystemExit("Email and password are required.")
 
-    request = Request(
-        "http://localhost:8080/auth/login",
-        data=json.dumps({"email": email, "password": password}).encode(),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
+    cookie_jar = http.cookiejar.CookieJar()
+    opener = build_opener(HTTPCookieProcessor(cookie_jar))
 
     try:
-        with urlopen(request, timeout=10) as response:
-            payload = json.load(response)
+        csrf_request = Request("http://localhost:8080/auth/csrf")
+        with opener.open(csrf_request, timeout=10) as response:
+            csrf_payload = json.load(response)
+
+        csrf_token = csrf_payload.get("token") if isinstance(csrf_payload, dict) else None
+        if not isinstance(csrf_token, str) or not csrf_token.strip():
+            raise SystemExit("The CSRF endpoint did not return a token.")
+
+        login_request = Request(
+            "http://localhost:8080/auth/login",
+            data=json.dumps({"email": email, "password": password}).encode(),
+            headers={
+                "Content-Type": "application/json",
+                "X-XSRF-TOKEN": csrf_token,
+            },
+            method="POST",
+        )
+        with opener.open(login_request, timeout=10):
+            pass
     except HTTPError as error:
-        raise SystemExit(f"Login failed: HTTP {error.code}.") from None
+        raise SystemExit(f"Authentication request failed: HTTP {error.code}.") from None
     except URLError as error:
         raise SystemExit(f"Could not reach the application: {error.reason}.") from None
     except (UnicodeDecodeError, json.JSONDecodeError):
-        raise SystemExit("The login endpoint returned an invalid response.") from None
+        raise SystemExit("An authentication endpoint returned an invalid response.") from None
 
-    token = payload.get("token") if isinstance(payload, dict) else None
+    token = next(
+        (cookie.value for cookie in cookie_jar if cookie.name == "access_token"),
+        None,
+    )
     if not isinstance(token, str) or not token.strip():
-        raise SystemExit("The login response did not contain a JWT token.")
+        raise SystemExit("The login response did not set the access_token cookie.")
 
     secret_gid = configured_secret_gid()
     if secret_gid != os.getgid():

@@ -2,7 +2,6 @@ package com.cleancode.ecommerce.product.infra.controller;
 
 import java.math.BigDecimal;
 
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -22,7 +21,6 @@ import io.swagger.v3.oas.annotations.Operation;
 
 @RestController
 @RequestMapping("public/product")
-@CrossOrigin(origins = "*")
 public class ProductListController {
 
     private final ProductCacheService productCacheService;
