@@ -10,5 +10,6 @@ public interface CartRepository {
 
 	Cart save (Cart cart);
 	Optional <Cart> getCartCustomer(String customerId);
+	Optional<Cart> getCartCustomerForUpdate(String customerId);
 	List<Cart> findExpiredCarts(LocalDateTime cutoff);
 }

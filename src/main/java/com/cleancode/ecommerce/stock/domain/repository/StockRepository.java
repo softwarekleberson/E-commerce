@@ -12,7 +12,9 @@ public interface StockRepository {
 	List<Stock> saveAll(Collection<Stock> stocks);
 	List<Stock> findAll();
 	Optional <Stock> getStock (String id);
+	Optional<Stock> getStockForUpdate(String productId);
 	Optional<Stock> findByStock (String id);
 	Optional <Stock> findStockByReservationId (String reservationId);
+	Optional<Stock> findStockByReservationIdForUpdate(String reservationId);
 	List<Stock> findStocksByReservationIds(Collection<String> reservationIds);
 }

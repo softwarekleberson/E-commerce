@@ -1,6 +1,7 @@
 package com.cleancode.ecommerce.payment.application.service.payment;
 
 import java.math.BigDecimal;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.cleancode.ecommerce.cart.domain.Cart;
 import com.cleancode.ecommerce.cart.domain.repository.CartRepository;
@@ -63,6 +64,7 @@ public class CheckoutImpl implements Checkout {
 	}
 
 	@Override
+	@Transactional(noRollbackFor = IllegalDomainPayment.class)
 	public void execute(String email, PaymentDetails dto) {
 
 		// 1️⃣ Buscar cliente e carrinho
@@ -140,7 +142,7 @@ public class CheckoutImpl implements Checkout {
 	}
 
 	private Cart getCart(Customer customer) {
-		return cartRepository.getCartCustomer(customer.getId().getValue())
+		return cartRepository.getCartCustomerForUpdate(customer.getId().getValue())
 				.orElseThrow(() -> new IllegalDomainPayment("Cart not found for customer"));
 	}
 

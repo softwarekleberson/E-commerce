@@ -5,6 +5,7 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.cleancode.ecommerce.voucher.domain.Voucher;
 import com.cleancode.ecommerce.voucher.domain.repository.VoucherRepository;
@@ -37,5 +38,11 @@ public class VoucherRepositoryJpa implements VoucherRepository {
 	public Optional<Voucher> listSingleVoucher(String voucherId) {
 	    return jpa.findByVoucherId(voucherId)
 	              .map(VoucherMapper::toDomain);
+	}
+
+	@Transactional
+	@Override
+	public boolean consumeVoucherIfApplicable(String voucherId, java.math.BigDecimal totalAmount) {
+		return jpa.consumeIfApplicable(voucherId, totalAmount) == 1;
 	}
 }

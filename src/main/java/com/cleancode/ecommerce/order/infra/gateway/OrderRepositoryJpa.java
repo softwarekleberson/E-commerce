@@ -30,7 +30,8 @@ public class OrderRepositoryJpa implements OrderRepository, ValueUnitProductServ
 	@Transactional
 	@Override
 	public void save(Order order) {
-		OrderEntity entity = OrderMapper.toEntity(order);
+		OrderEntity existingEntity = jpa.findByIdWithItems(order.getOrderId().getOrderId()).orElse(null);
+		OrderEntity entity = OrderMapper.toEntity(order, existingEntity);
 		jpa.save(entity);
 	}
 

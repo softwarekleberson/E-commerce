@@ -47,7 +47,7 @@ class DeleteUniqueProductCartImplTest {
 	void cancelsReservationAndPublishesProductRemovedEvent() {
 		Cart cart = createCart();
 		when(removalService.resolveCustomerIdByEmail("customer@example.test")).thenReturn("customer-1");
-		when(cartRepository.getCartCustomer("customer-1")).thenReturn(Optional.of(cart));
+		when(cartRepository.getCartCustomerForUpdate("customer-1")).thenReturn(Optional.of(cart));
 
 		new DeleteUniqueProductCartImpl(cartRepository, removalService, eventPublisher).execute(
 				"customer@example.test", "item-1", new DeleteUniqueProductToCartDto("reservation-1"));
@@ -62,7 +62,7 @@ class DeleteUniqueProductCartImplTest {
 	void rejectsAReservationThatDoesNotMatchTheCartItem() {
 		Cart cart = createCart();
 		when(removalService.resolveCustomerIdByEmail("customer@example.test")).thenReturn("customer-1");
-		when(cartRepository.getCartCustomer("customer-1")).thenReturn(Optional.of(cart));
+		when(cartRepository.getCartCustomerForUpdate("customer-1")).thenReturn(Optional.of(cart));
 
 		assertThatThrownBy(() -> new DeleteUniqueProductCartImpl(cartRepository, removalService, eventPublisher)
 				.execute("customer@example.test", "item-1", new DeleteUniqueProductToCartDto("other-reservation")))

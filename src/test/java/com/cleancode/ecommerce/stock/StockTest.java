@@ -155,6 +155,20 @@ class StockTest {
     }
 
     @Test
+    @DisplayName("A reservation already consumed cannot reduce stock a second time")
+    void shouldRejectConfirmingTheSameReservationTwice() {
+        Stock stock = new Stock(new StockId(), new ProductId("prod-123"), 30);
+        Reservations reservation = stock.reservation("cart-1", "cust-1", 10);
+        stock.confirmOrder("prod-123", reservation.getReservationId());
+
+        assertThatThrownBy(() -> stock.confirmOrder("prod-123", reservation.getReservationId()))
+                .isInstanceOf(IllegalReservationException.class)
+                .hasMessage("Only an active reservation can be confirmed");
+        assertThat(stock.getTotalQuantity()).isEqualTo(20);
+        assertThat(stock.getProductOutput()).hasSize(1);
+    }
+
+    @Test
     @DisplayName("Should throw an exception when retrieving a reservation by a non-existent ID")
     void shouldThrowExceptionWhenReservationIdNotFound() {
         Stock stock = new Stock("prod-123");

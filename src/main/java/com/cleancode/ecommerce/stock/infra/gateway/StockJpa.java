@@ -16,6 +16,10 @@ public interface StockJpa extends JpaRepository<StockEntity, String> {
 
 	Optional<StockEntity> findByProductId(String id);
 
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT s FROM StockEntity s WHERE s.productId = :productId")
+	Optional<StockEntity> findByProductIdForUpdate(@Param("productId") String productId);
+
 	@Query("""
 			    SELECT s
 			    FROM StockEntity s
@@ -31,6 +35,10 @@ public interface StockJpa extends JpaRepository<StockEntity, String> {
 			    WHERE r.reservation_id = :reservationId
 			""")
 	Optional<StockEntity> findStockByReservationId(@Param("reservationId") String reservationId);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT s FROM StockEntity s JOIN s.reservations r WHERE r.reservation_id = :reservationId")
+	Optional<StockEntity> findStockByReservationIdForUpdate(@Param("reservationId") String reservationId);
 
 	@Query("SELECT DISTINCT r.stock.stock_id FROM ReservationEntity r WHERE r.reservation_id IN :reservationIds")
 	List<String> findStockIdsByReservationIds(@Param("reservationIds") Collection<String> reservationIds);

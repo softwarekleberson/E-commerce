@@ -79,7 +79,7 @@ class CheckoutImplTest {
 		when(customerRepository.findByEmail(CUSTOMER_EMAIL)).thenReturn(Optional.of(customer));
 
 		cart = mock(Cart.class);
-		when(cartRepository.getCartCustomer(CUSTOMER_ID)).thenReturn(Optional.of(cart));
+		when(cartRepository.getCartCustomerForUpdate(CUSTOMER_ID)).thenReturn(Optional.of(cart));
 		List<CartItem> cartItems = List.of(cartItem("product-1", "reservation-1"),
 				cartItem("product-2", "reservation-2"));
 		when(cart.getCartItens()).thenReturn(cartItems);
@@ -97,6 +97,7 @@ class CheckoutImplTest {
 		verify(confirmStockReservations).execute(List.of(
 				new StockReservationConfirmation("reservation-1", "product-1"),
 				new StockReservationConfirmation("reservation-2", "product-2")));
+		verify(cartRepository).getCartCustomerForUpdate(CUSTOMER_ID);
 		verify(orderRepository).save(org.mockito.ArgumentMatchers.any());
 		verify(paymentRepository).save(org.mockito.ArgumentMatchers.any());
 		verify(cartRepository).save(cart);

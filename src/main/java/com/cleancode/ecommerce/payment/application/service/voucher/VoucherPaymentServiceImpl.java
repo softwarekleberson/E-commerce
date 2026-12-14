@@ -8,6 +8,7 @@ import com.cleancode.ecommerce.shared.kernel.exception.IllegalDomainException;
 import com.cleancode.ecommerce.shared.kernel.exception.InvalidValueException;
 import com.cleancode.ecommerce.shared.kernel.exception.VoucherNotFoundException;
 import com.cleancode.ecommerce.voucher.domain.repository.VoucherRepository;
+import org.springframework.transaction.annotation.Transactional;
 
 public class VoucherPaymentServiceImpl implements VoucherPaymentService {
 
@@ -20,6 +21,7 @@ public class VoucherPaymentServiceImpl implements VoucherPaymentService {
 	}
 
 	@Override
+	@Transactional
 	public boolean voucherPayment(String voucherId, BigDecimal totalAmount) {
 		
 		if (voucherId == null || voucherId.isBlank()) {
@@ -29,10 +31,9 @@ public class VoucherPaymentServiceImpl implements VoucherPaymentService {
 		var voucher = repository.listSingleVoucher(voucherId)
 				.orElseThrow(() -> new IllegalDomainException("Voucher not found"));
 
-		boolean applied = voucher.apply(totalAmount);
+		boolean applied = repository.consumeVoucherIfApplicable(voucherId, totalAmount);
 		
 		if(applied) {
-			repository.save(voucher);
 			voucherAfterUseService.applyVoucherToPurchase(voucherId, totalAmount, voucher.getCustomerId().getValue(), voucher.getMessage().getMessage(), voucher.getTypeVoucher());
 			return true;
 		}
