@@ -1,9 +1,9 @@
 package com.cleancode.ecommerce.payment.application.service.payment;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.anyCollection;
-import static org.mockito.Mockito.mock;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -21,15 +21,15 @@ import com.cleancode.ecommerce.cart.domain.repository.CartRepository;
 import com.cleancode.ecommerce.customer.domain.address.Delivery;
 import com.cleancode.ecommerce.customer.domain.customer.Customer;
 import com.cleancode.ecommerce.customer.domain.customer.repository.CustomerRepository;
-import com.cleancode.ecommerce.event.order.EventTransportPublisher;
-import com.cleancode.ecommerce.order.domain.repository.OrderRepository;
+import com.cleancode.ecommerce.event.checkout.CheckoutApprovedEvent;
+import com.cleancode.ecommerce.event.checkout.CheckoutEventPublisher;
+import com.cleancode.ecommerce.event.checkout.CheckoutRejectedEvent;
 import com.cleancode.ecommerce.payment.application.dto.PaymentDetails;
 import com.cleancode.ecommerce.payment.application.dto.PaymentExecutionResult;
 import com.cleancode.ecommerce.payment.application.service.payment.contract.PaymentMethodFactory;
 import com.cleancode.ecommerce.payment.application.usecase.contract.PaymentMethod;
 import com.cleancode.ecommerce.payment.domain.TypePayment;
 import com.cleancode.ecommerce.payment.domain.exceptions.IllegalDomainPayment;
-import com.cleancode.ecommerce.payment.domain.repository.PaymentRepository;
 import com.cleancode.ecommerce.shared.kernel.domain.CustomerId;
 import com.cleancode.ecommerce.shared.kernel.domain.Name;
 import com.cleancode.ecommerce.shared.kernel.domain.Price;
@@ -37,7 +37,6 @@ import com.cleancode.ecommerce.shared.kernel.domain.ProductId;
 import com.cleancode.ecommerce.shared.kernel.domain.Quantity;
 import com.cleancode.ecommerce.shared.kernel.domain.TypeCoin;
 import com.cleancode.ecommerce.stock.application.dto.StockReservationConfirmation;
-import com.cleancode.ecommerce.stock.application.usecase.contract.ConfirmStockReservations;
 
 class CheckoutImplTest {
 
@@ -47,12 +46,9 @@ class CheckoutImplTest {
 
 	private CustomerRepository customerRepository;
 	private CartRepository cartRepository;
-	private ConfirmStockReservations confirmStockReservations;
-	private PaymentRepository paymentRepository;
-	private OrderRepository orderRepository;
 	private PaymentMethodFactory paymentMethodFactory;
 	private PaymentMethod paymentMethod;
-	private EventTransportPublisher eventPublisher;
+	private CheckoutEventPublisher checkoutEventPublisher;
 	private CheckoutImpl checkout;
 	private Cart cart;
 	private PaymentDetails paymentDetails;
@@ -61,14 +57,10 @@ class CheckoutImplTest {
 	void setUp() {
 		customerRepository = mock(CustomerRepository.class);
 		cartRepository = mock(CartRepository.class);
-		confirmStockReservations = mock(ConfirmStockReservations.class);
-		paymentRepository = mock(PaymentRepository.class);
-		orderRepository = mock(OrderRepository.class);
 		paymentMethodFactory = mock(PaymentMethodFactory.class);
 		paymentMethod = mock(PaymentMethod.class);
-		eventPublisher = mock(EventTransportPublisher.class);
-		checkout = new CheckoutImpl(customerRepository, cartRepository, confirmStockReservations, paymentRepository,
-				orderRepository, paymentMethodFactory, eventPublisher);
+		checkoutEventPublisher = mock(CheckoutEventPublisher.class);
+		checkout = new CheckoutImpl(customerRepository, cartRepository, paymentMethodFactory, checkoutEventPublisher);
 
 		Customer customer = mock(Customer.class);
 		when(customer.getId()).thenReturn(new CustomerId(CUSTOMER_ID));
@@ -91,30 +83,25 @@ class CheckoutImplTest {
 	}
 
 	@Test
-	void checkoutConfirmsAllCartReservationsTogetherBeforePersistingOrder() {
+	void checkoutPublishesApprovalWithAllCartReservations() {
 		checkout.execute(CUSTOMER_EMAIL, paymentDetails);
 
-		verify(confirmStockReservations).execute(List.of(
-				new StockReservationConfirmation("reservation-1", "product-1"),
-				new StockReservationConfirmation("reservation-2", "product-2")));
+		verify(checkoutEventPublisher).publish(argThat((CheckoutApprovedEvent event) ->
+				event.stockReservations().equals(List.of(
+						new StockReservationConfirmation("reservation-1", "product-1"),
+						new StockReservationConfirmation("reservation-2", "product-2")))
+						&& event.cart() == cart));
 		verify(cartRepository).getCartCustomerForUpdate(CUSTOMER_ID);
-		verify(orderRepository).save(org.mockito.ArgumentMatchers.any());
-		verify(paymentRepository).save(org.mockito.ArgumentMatchers.any());
-		verify(cartRepository).save(cart);
-		verify(eventPublisher).publish(org.mockito.ArgumentMatchers.any());
 	}
 
 	@Test
-	void stockConfirmationFailureStopsOrderAndCartPersistence() {
+	void eventHandlerFailurePropagatesFromCheckoutPublication() {
 		doThrow(new IllegalDomainPayment("Stock confirmation failed"))
-				.when(confirmStockReservations).execute(anyCollection());
+				.when(checkoutEventPublisher).publish(org.mockito.ArgumentMatchers.any(CheckoutApprovedEvent.class));
 
 		assertThrows(IllegalDomainPayment.class, () -> checkout.execute(CUSTOMER_EMAIL, paymentDetails));
 
-		verify(orderRepository, never()).save(org.mockito.ArgumentMatchers.any());
-		verify(paymentRepository, never()).save(org.mockito.ArgumentMatchers.any());
 		verify(cartRepository, never()).save(cart);
-		verify(eventPublisher, never()).publish(org.mockito.ArgumentMatchers.any());
 	}
 
 	@Test
@@ -124,11 +111,19 @@ class CheckoutImplTest {
 		assertThrows(IllegalDomainPayment.class, () -> checkout.execute(CUSTOMER_EMAIL, paymentDetails));
 
 		verify(paymentMethodFactory, never()).create(paymentDetails);
-		verify(confirmStockReservations, never()).execute(anyCollection());
-		verify(orderRepository, never()).save(org.mockito.ArgumentMatchers.any());
-		verify(paymentRepository, never()).save(org.mockito.ArgumentMatchers.any());
-		verify(cartRepository, never()).save(cart);
-		verify(eventPublisher, never()).publish(org.mockito.ArgumentMatchers.any());
+		verify(checkoutEventPublisher, never()).publish(org.mockito.ArgumentMatchers.any(CheckoutApprovedEvent.class));
+		verify(checkoutEventPublisher, never()).publish(org.mockito.ArgumentMatchers.any(CheckoutRejectedEvent.class));
+	}
+
+	@Test
+	void rejectedPaymentPublishesEventBeforeRaisingPaymentFailure() {
+		when(paymentMethod.payment(PAYMENT_AMOUNT, paymentDetails))
+				.thenReturn(new PaymentExecutionResult(false, "test-provider", "declined"));
+
+		assertThrows(IllegalDomainPayment.class, () -> checkout.execute(CUSTOMER_EMAIL, paymentDetails));
+
+		verify(checkoutEventPublisher).publish(org.mockito.ArgumentMatchers.any(CheckoutRejectedEvent.class));
+		verify(checkoutEventPublisher, never()).publish(org.mockito.ArgumentMatchers.any(CheckoutApprovedEvent.class));
 	}
 
 	private CartItem cartItem(String productId, String reservationId) {
