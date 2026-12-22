@@ -2,6 +2,7 @@ package com.cleancode.ecommerce.customer.infra.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableAsync;
 
 import com.cleancode.ecommerce.customer.application.usecase.ChangeActivationStatusAdmImpl;
 import com.cleancode.ecommerce.customer.application.usecase.CreateCardImpl;
@@ -30,6 +31,7 @@ import com.cleancode.ecommerce.customer.application.usecase.contract.UpdateCusto
 import com.cleancode.ecommerce.customer.application.usecase.contract.UpdateDelivery;
 import com.cleancode.ecommerce.customer.application.usecase.contract.UpdatePassword;
 import com.cleancode.ecommerce.customer.domain.customer.repository.CustomerRepository;
+import com.cleancode.ecommerce.event.customer.CustomerRegisteredEventPublisher;
 import com.cleancode.ecommerce.shared.kernel.usecase.PasswordValidationCheckImpl;
 import com.cleancode.ecommerce.shared.kernel.usecase.contract.PasswordValidationCheck;
 import com.cleancode.ecommerce.shared.util.passwordencoder.EncryptPasswordImpl;
@@ -37,12 +39,13 @@ import com.cleancode.ecommerce.shared.util.passwordencoder.contract.PasswordEnco
 import com.cleancode.ecommerce.shared.util.passwordencoder.contract.Passwordencoder;
 
 @Configuration
+@EnableAsync
 public class CustomerConfig {
 
 	@Bean
 	public CreateCustomer createCustomer(CustomerRepository repository, PasswordValidationCheck passwordValidation,
-			Passwordencoder encryptPassword) {
-		return new CreateCustomerImpl(repository, passwordValidation, encryptPassword);
+			Passwordencoder encryptPassword, CustomerRegisteredEventPublisher eventPublisher) {
+		return new CreateCustomerImpl(repository, passwordValidation, encryptPassword, eventPublisher);
 	}
 	
 	@Bean

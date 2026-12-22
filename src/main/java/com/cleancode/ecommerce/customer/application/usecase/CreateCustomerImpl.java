@@ -11,6 +11,8 @@ import com.cleancode.ecommerce.customer.domain.customer.Birth;
 import com.cleancode.ecommerce.customer.domain.customer.Customer;
 import com.cleancode.ecommerce.customer.domain.customer.SystemClientStatus;
 import com.cleancode.ecommerce.customer.domain.customer.repository.CustomerRepository;
+import com.cleancode.ecommerce.event.customer.CustomerRegisteredEvent;
+import com.cleancode.ecommerce.event.customer.CustomerRegisteredEventPublisher;
 import com.cleancode.ecommerce.shared.kernel.domain.Cpf;
 import com.cleancode.ecommerce.shared.kernel.domain.CustomerId;
 import com.cleancode.ecommerce.shared.kernel.domain.Email;
@@ -24,12 +26,14 @@ public class CreateCustomerImpl implements CreateCustomer {
 	private final CustomerRepository repository;
 	private final PasswordValidationCheck passwordValidation;
     private final Passwordencoder encryptPassword;
+	private final CustomerRegisteredEventPublisher eventPublisher;
 
 	public CreateCustomerImpl(CustomerRepository repository, PasswordValidationCheck passwordValidation,
-							  Passwordencoder encryptPassword) {
+							  Passwordencoder encryptPassword, CustomerRegisteredEventPublisher eventPublisher) {
 		this.repository = repository;
 		this.passwordValidation = passwordValidation;
 		this.encryptPassword = encryptPassword;
+		this.eventPublisher = eventPublisher;
 	}
 
 	public ListCustomerDto execute(CreateCustomerDto dto) {
@@ -49,6 +53,8 @@ public class CreateCustomerImpl implements CreateCustomer {
 		 new SystemClientStatus(true));
 		
 		repository.save(customer);
+		eventPublisher.publish(new CustomerRegisteredEvent(
+				customer.getName().getName(), customer.getEmailAuth()));
 		return new ListCustomerDto(customer);
 	}
 }
