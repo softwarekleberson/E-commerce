@@ -1,6 +1,7 @@
 package com.cleancode.ecommerce.cart.application.usecase;
 
 import java.util.UUID;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.cleancode.ecommerce.cart.application.dtos.input.CreateCartDto;
 import com.cleancode.ecommerce.cart.application.dtos.output.CartDto;
@@ -39,10 +40,12 @@ public class AddProductToCartImpl implements AddProductToCart {
 	}
 
 	@Override
+	@Transactional
 	public CartDto execute(CreateCartDto dto) {
 		
 		var contextDetails = integrationService.resolveContextDetails(dto.getEmail(), dto.getProductId());
-		Cart cart = getCartOrCreate(contextDetails.customerId());
+		Cart cart = cartRepository.getCartCustomerForUpdate(contextDetails.customerId())
+				.orElseGet(() -> createCart(contextDetails.customerId()));
 
 		ProductReservationResult reservation = integrationService.reserveStock(
 				dto.getProductId(), 
@@ -67,12 +70,8 @@ public class AddProductToCartImpl implements AddProductToCart {
 		return new CartDto(cart, shippingCostCalculator.calculate(cart.getTotalPrice().getPrice()));
 	}
 
-	private Cart getCartOrCreate(String customerId) {
-		return cartRepository.getCartCustomer(customerId)
-				.orElseGet(() -> {
-					Cart newCart = new Cart(new CartId(UUID.randomUUID().toString()), new CustomerId(customerId));
-					cartRepository.save(newCart);
-					return newCart;
-				});
+	private Cart createCart(String customerId) {
+		Cart newCart = new Cart(new CartId(UUID.randomUUID().toString()), new CustomerId(customerId));
+		return cartRepository.save(newCart);
 	}
 }

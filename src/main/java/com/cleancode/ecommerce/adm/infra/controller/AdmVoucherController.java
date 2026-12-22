@@ -1,7 +1,6 @@
 package com.cleancode.ecommerce.adm.infra.controller;
 
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -14,7 +13,6 @@ import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/adm")
-@CrossOrigin(origins = "*")
 public class AdmVoucherController {
 
 	private final CreateVoucher createVoucher;

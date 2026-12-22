@@ -2,6 +2,7 @@ package com.cleancode.ecommerce.shared.config.security;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -14,6 +15,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 
 import com.cleancode.ecommerce.shared.config.ratelimit.RateLimitFilter;
 
@@ -52,9 +55,17 @@ public class SecurityConfig {
 
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http,
-			DaoAuthenticationProvider authenticationProvider) throws Exception {
+			DaoAuthenticationProvider authenticationProvider,
+			@Value("${app.auth.cookie-secure}") boolean cookieSecure,
+			@Value("${app.auth.cookie-same-site}") String cookieSameSite) throws Exception {
+		CookieCsrfTokenRepository csrfTokenRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+		csrfTokenRepository.setCookiePath("/");
+		csrfTokenRepository.setCookieCustomizer(cookie -> cookie.secure(cookieSecure).sameSite(cookieSameSite));
+
 		http.cors(cors -> {
-		}).csrf(csrf -> csrf.disable())
+		}).csrf(csrf -> csrf
+				.csrfTokenRepository(csrfTokenRepository)
+				.csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 
 				.authorizeHttpRequests(auth -> auth

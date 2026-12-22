@@ -10,6 +10,7 @@ import com.cleancode.ecommerce.cart.domain.repository.CartRepository;
 import com.cleancode.ecommerce.event.cart.ProductRemovedFromCartEvent;
 import com.cleancode.ecommerce.event.cart.ProductRemovedFromCartEventPublisher;
 import com.cleancode.ecommerce.shared.kernel.exception.IllegalDomainException;
+import org.springframework.transaction.annotation.Transactional;
 
 public class DeleteUniqueProductCartImpl implements DeleteUniqueProductCart {
 
@@ -25,10 +26,11 @@ public class DeleteUniqueProductCartImpl implements DeleteUniqueProductCart {
 	}
 
 	@Override
+	@Transactional
 	public void execute(String email, String cartItemId, DeleteUniqueProductToCartDto dto) {
 		String customerId = removalService.resolveCustomerIdByEmail(email);
 
-		Cart cart = cartRepository.getCartCustomer(customerId)
+		Cart cart = cartRepository.getCartCustomerForUpdate(customerId)
 				.orElseThrow(() -> new IllegalArgumentException("Cart not found for customer: " + customerId));
 		
 		CartItem removedItem = cart.removeProductFromCart(new CartItemId(cartItemId));

@@ -10,6 +10,7 @@ import com.cleancode.ecommerce.cart.domain.CartItemId;
 import com.cleancode.ecommerce.cart.domain.repository.CartRepository;
 import com.cleancode.ecommerce.shared.kernel.domain.Quantity;
 import com.cleancode.ecommerce.shared.kernel.domain.ReservationId;
+import org.springframework.transaction.annotation.Transactional;
 
 public class UpdateCartImpl implements UpdateCart {
 
@@ -25,11 +26,12 @@ public class UpdateCartImpl implements UpdateCart {
 	}
 
 	@Override
+	@Transactional
 	public CartDto execute(String email, String cartItemId, UpdateCartDto dto) {
 
 		String customerId = updateService.resolveCustomerIdByEmail(email);
 
-		Cart cart = cartRepository.getCartCustomer(customerId).orElseThrow(
+		Cart cart = cartRepository.getCartCustomerForUpdate(customerId).orElseThrow(
 				() -> new IllegalArgumentException("Cart not found for customer ID: " + customerId));
 
 		var stockResult = updateService.cycleProductReservation(

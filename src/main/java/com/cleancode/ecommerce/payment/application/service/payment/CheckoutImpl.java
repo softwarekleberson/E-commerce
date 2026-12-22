@@ -1,16 +1,18 @@
 package com.cleancode.ecommerce.payment.application.service.payment;
 
 import java.math.BigDecimal;
+import java.util.List;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.cleancode.ecommerce.cart.domain.Cart;
 import com.cleancode.ecommerce.cart.domain.repository.CartRepository;
 import com.cleancode.ecommerce.customer.domain.address.Delivery;
 import com.cleancode.ecommerce.customer.domain.customer.Customer;
 import com.cleancode.ecommerce.customer.domain.customer.repository.CustomerRepository;
-import com.cleancode.ecommerce.event.order.EventTransportPublisher;
-import com.cleancode.ecommerce.event.order.OrderEvent;
+import com.cleancode.ecommerce.event.checkout.CheckoutApprovedEvent;
+import com.cleancode.ecommerce.event.checkout.CheckoutEventPublisher;
+import com.cleancode.ecommerce.event.checkout.CheckoutRejectedEvent;
 import com.cleancode.ecommerce.order.domain.Order;
-import com.cleancode.ecommerce.order.domain.repository.OrderRepository;
 import com.cleancode.ecommerce.order.domain.shipping.ShippingCostStrategyFactory;
 import com.cleancode.ecommerce.payment.application.dto.PaymentDetails;
 import com.cleancode.ecommerce.payment.application.dto.PaymentExecutionResult;
@@ -19,55 +21,46 @@ import com.cleancode.ecommerce.payment.application.service.payment.contract.Paym
 import com.cleancode.ecommerce.payment.application.usecase.contract.PaymentMethod;
 import com.cleancode.ecommerce.payment.domain.Payment;
 import com.cleancode.ecommerce.payment.domain.exceptions.IllegalDomainPayment;
-import com.cleancode.ecommerce.payment.domain.repository.PaymentRepository;
 import com.cleancode.ecommerce.shared.kernel.domain.Total;
 import com.cleancode.ecommerce.shared.kernel.exception.CustomerNotActivedExcepetion;
 import com.cleancode.ecommerce.stock.application.dto.StockReservationConfirmation;
-import com.cleancode.ecommerce.stock.application.usecase.contract.ConfirmStockReservations;
 
 public class CheckoutImpl implements Checkout {
 
 	private final CustomerRepository customerRepository;
 	private final CartRepository cartRepository;
-	private final ConfirmStockReservations confirmStockReservations;
-	private final PaymentRepository paymentRepository;
-	private final OrderRepository orderRepository;
 	private final PaymentMethodFactory paymentMethodFactory;
-	private final EventTransportPublisher eventTransportPublisher;
+	private final CheckoutEventPublisher checkoutEventPublisher;
 	private final ShippingCostStrategyFactory shippingStrategyFactory;
 
 
 	public CheckoutImpl(CustomerRepository customerRepository, CartRepository cartRepository,
-			ConfirmStockReservations confirmStockReservations, PaymentRepository paymentRepository, OrderRepository orderRepository,
-			PaymentMethodFactory paymentMethodFactory, EventTransportPublisher eventTransportPublisher) {
-		this(customerRepository, cartRepository, confirmStockReservations, paymentRepository, orderRepository, paymentMethodFactory,
-				eventTransportPublisher, new ShippingCostStrategyFactory(java.util.List.of(
+			PaymentMethodFactory paymentMethodFactory, CheckoutEventPublisher checkoutEventPublisher) {
+		this(customerRepository, cartRepository, paymentMethodFactory, checkoutEventPublisher,
+				new ShippingCostStrategyFactory(java.util.List.of(
 						new com.cleancode.ecommerce.order.domain.shipping.FreeShippingStrategy(),
 						new com.cleancode.ecommerce.order.domain.shipping.StandardShippingStrategy(),
 						new com.cleancode.ecommerce.order.domain.shipping.ExpensiveShippingStrategy())));
 	}
 
 	public CheckoutImpl(CustomerRepository customerRepository, CartRepository cartRepository,
-			ConfirmStockReservations confirmStockReservations, PaymentRepository paymentRepository, OrderRepository orderRepository,
-			PaymentMethodFactory paymentMethodFactory, EventTransportPublisher eventTransportPublisher,
+			PaymentMethodFactory paymentMethodFactory, CheckoutEventPublisher checkoutEventPublisher,
 			ShippingCostStrategyFactory shippingStrategyFactory) {
 
 		this.customerRepository = customerRepository;
 		this.cartRepository = cartRepository;
-		this.confirmStockReservations = confirmStockReservations;
-		this.paymentRepository = paymentRepository;
-		this.orderRepository = orderRepository;
 		this.paymentMethodFactory = paymentMethodFactory;
-		this.eventTransportPublisher = eventTransportPublisher;
+		this.checkoutEventPublisher = checkoutEventPublisher;
 		this.shippingStrategyFactory = shippingStrategyFactory;
 	}
 
 	@Override
+	@Transactional(noRollbackFor = IllegalDomainPayment.class)
 	public void execute(String email, PaymentDetails dto) {
 
 		// 1️⃣ Buscar cliente e carrinho
 		Customer customer = getCustomer(email);
-		customerIsActive(email);
+		customerIsActive(customer);
 		
 		Cart cart = getCart(customer);
 		if (cart.getCartItens() == null || cart.getCartItens().isEmpty()) {
@@ -102,9 +95,8 @@ public class CheckoutImpl implements Checkout {
 
 		// 6️⃣ Validar sucesso do pagamento
 		if (!result.success()) {
-			orderRepository.save(order);
 			payment.rejectedPayment();
-			paymentRepository.save(payment);
+			checkoutEventPublisher.publish(new CheckoutRejectedEvent(order, payment));
 			throw new IllegalDomainPayment("Payment failed: " + result.errorMessage());
 		}
 
@@ -112,21 +104,10 @@ public class CheckoutImpl implements Checkout {
 		order.pay();
 		payment.approvetPayment();
 
-		// 8️⃣ Confirmar estoque
-		confirmStockReservations.execute(cart.getCartItens().stream()
+		List<StockReservationConfirmation> stockReservations = cart.getCartItens().stream()
 				.map(item -> new StockReservationConfirmation(item.getReservationId(), item.getProductId().getProductId()))
-				.toList());
-
-		// 9️⃣ Persistir pedido e pagamento
-		orderRepository.save(order);
-		paymentRepository.save(payment);
-		
-		// 🔟 Limpar carrinho
-		cart.removeAllProducts();
-		cartRepository.save(cart);
-		
-		// Evento para atualizar todos os itens do pedido de eperando pagamento para em separação
-		eventTransportPublisher.publish(new OrderEvent(order.getOrderId().getOrderId()));
+				.toList();
+		checkoutEventPublisher.publish(new CheckoutApprovedEvent(order, payment, cart, stockReservations));
 
 	}
 
@@ -140,7 +121,7 @@ public class CheckoutImpl implements Checkout {
 	}
 
 	private Cart getCart(Customer customer) {
-		return cartRepository.getCartCustomer(customer.getId().getValue())
+		return cartRepository.getCartCustomerForUpdate(customer.getId().getValue())
 				.orElseThrow(() -> new IllegalDomainPayment("Cart not found for customer"));
 	}
 
@@ -149,10 +130,7 @@ public class CheckoutImpl implements Checkout {
 				.orElseThrow(() -> new IllegalDomainPayment("Customer not found with email: " + email));
 	}
 	
-	private void customerIsActive(String email) {
-		Customer customer = customerRepository.findByEmail(email)
-		.orElseThrow(() -> new IllegalDomainPayment("Customer not found with email: " + email));
-		
+	private void customerIsActive(Customer customer) {
 		if(!customer.getSystemClientStatus()) {
 			throw new CustomerNotActivedExcepetion("Customer need actived to buy");
 		}

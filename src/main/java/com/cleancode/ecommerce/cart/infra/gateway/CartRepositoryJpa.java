@@ -43,6 +43,12 @@ public class CartRepositoryJpa implements CartRepository {
 		return cartJpa.findByCustomerId(customerId).map(CartMapper::toDomain);
 	}
 
+	@Transactional
+	@Override
+	public Optional<Cart> getCartCustomerForUpdate(String customerId) {
+		return cartJpa.findByCustomerIdForUpdate(customerId).map(CartMapper::toDomain);
+	}
+
 	@Transactional(readOnly = true)
 	@Override
 	public List<Cart> findExpiredCarts(LocalDateTime cutoff) {

@@ -50,6 +50,12 @@ public class StockRepositoryJpa implements StockRepository {
 	public Optional <Stock> getStock(String id) {
 		return jpa.findByProductId(id).map(StockMapper::toDomain);
 	}
+
+	@Transactional
+	@Override
+	public Optional<Stock> getStockForUpdate(String productId) {
+		return jpa.findByProductIdForUpdate(productId).map(StockMapper::toDomain);
+	}
 	
 	@Transactional
 	@Override
@@ -62,6 +68,12 @@ public class StockRepositoryJpa implements StockRepository {
 	public Optional <Stock> findStockByReservationId(String reservationId) {
 	    return jpa.findStockByReservationId(reservationId)
 	              .map(StockMapper::toDomain);
+	}
+
+	@Transactional
+	@Override
+	public Optional<Stock> findStockByReservationIdForUpdate(String reservationId) {
+		return jpa.findStockByReservationIdForUpdate(reservationId).map(StockMapper::toDomain);
 	}
 
 	@Transactional

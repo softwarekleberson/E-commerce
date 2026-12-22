@@ -5,15 +5,21 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.cleancode.ecommerce.cart.infra.persistence.CartEntity;
+import jakarta.persistence.LockModeType;
 
 public interface CartJpa extends JpaRepository<CartEntity, String>{
 
 	@Query("SELECT c FROM CartEntity c WHERE c.customer_id = :customerId")
 	Optional<CartEntity> findByCustomerId(@Param("customerId") String customerId);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT c FROM CartEntity c WHERE c.customer_id = :customerId")
+	Optional<CartEntity> findByCustomerIdForUpdate(@Param("customerId") String customerId);
 
 	@Query("""
 			SELECT DISTINCT c

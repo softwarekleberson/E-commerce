@@ -1,6 +1,9 @@
 package com.cleancode.ecommerce.order.infra.mapper;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import com.cleancode.ecommerce.cart.infra.persistence.TypeCoinEntity;
@@ -9,6 +12,7 @@ import com.cleancode.ecommerce.order.domain.OrderItem;
 import com.cleancode.ecommerce.order.domain.state.order.OrderStatus;
 import com.cleancode.ecommerce.order.domain.state.order.PendingState;
 import com.cleancode.ecommerce.order.infra.persistencia.OrderEntity;
+import com.cleancode.ecommerce.order.infra.persistencia.OrderItemEntity;
 import com.cleancode.ecommerce.order.infra.persistencia.OrderStatusEntity;
 
 public class OrderMapper {
@@ -43,11 +47,15 @@ public class OrderMapper {
 	}
 	
 	public static OrderEntity toEntity(Order order) {
+		return toEntity(order, null);
+	}
+
+	public static OrderEntity toEntity(Order order, OrderEntity existingEntity) {
 		if (order == null) {
 			return null;
 		}
 		
-		OrderEntity entity = new OrderEntity();
+		OrderEntity entity = existingEntity != null ? existingEntity : new OrderEntity();
 		entity.setOrder_Id(order.getOrderId().getOrderId());
 		entity.setCustomer_Id(order.getCustomerId().getValue());
 		entity.setDelivery_Id(order.getDeliveryId());
@@ -58,12 +66,20 @@ public class OrderMapper {
 		entity.setStatus(OrderStatusEntity.valueOf(order.getOrderStatus().name()));
 		entity.setDelivered(order.isDeliverd());
 		
-		if (order.getItems() != null && !order.getItems().isEmpty()) {
-			entity.setOrder_itens(
-					order.getItems().stream()
-							.map(o -> OrderItensMapper.toEntity(o, entity))
-							.collect(Collectors.toList())
-			);
+		Map<String, OrderItemEntity> existingItemsByReservation = entity.getOrder_itens().stream()
+				.collect(Collectors.toMap(OrderItemEntity::getReservation_id, Function.identity()));
+		var reservationIds = order.getItems().stream()
+				.map(OrderItem::getStockOutId)
+				.collect(Collectors.toCollection(HashSet::new));
+		entity.getOrder_itens().removeIf(item -> !reservationIds.contains(item.getReservation_id()));
+
+		for (OrderItem item : order.getItems()) {
+			OrderItemEntity existingItem = existingItemsByReservation.get(item.getStockOutId());
+			if (existingItem == null) {
+				entity.getOrder_itens().add(OrderItensMapper.toEntity(item, entity));
+			} else {
+				OrderItensMapper.toEntity(item, entity, existingItem);
+			}
 		}
 		
 		return entity;

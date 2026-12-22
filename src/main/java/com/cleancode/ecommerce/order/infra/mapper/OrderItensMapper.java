@@ -18,7 +18,10 @@ public class OrderItensMapper {
 	}
 	
 	public static OrderItemEntity toEntity(OrderItem domain, OrderEntity orderEntity) {
-		OrderItemEntity entity = new OrderItemEntity();
+		return toEntity(domain, orderEntity, new OrderItemEntity());
+	}
+
+	public static OrderItemEntity toEntity(OrderItem domain, OrderEntity orderEntity, OrderItemEntity entity) {
 		entity.setProduct_id(domain.getProductId());
 		entity.setProduct_ref_id(domain.getProductReferenceId());
 		entity.setPrice(domain.getPrice());

@@ -6,6 +6,7 @@ import com.cleancode.ecommerce.customer.domain.customer.repository.CustomerRepos
 import com.cleancode.ecommerce.shared.kernel.exception.IllegalDomainException;
 import com.cleancode.ecommerce.stock.domain.Stock;
 import com.cleancode.ecommerce.stock.domain.repository.StockRepository;
+import org.springframework.transaction.annotation.Transactional;
 
 public class CartRemovalIntegrationServiceImpl implements CartRemovalIntegrationService{
 
@@ -25,8 +26,9 @@ public class CartRemovalIntegrationServiceImpl implements CartRemovalIntegration
     }
 
     @Override
+	@Transactional
     public CancelReservationResult releaseStockReservation(String reservationId) {
-        Stock stock = stockRepository.findStockByReservationId(reservationId)
+        Stock stock = stockRepository.findStockByReservationIdForUpdate(reservationId)
                 .orElseThrow(() -> new IllegalArgumentException("Reservation id not found: " + reservationId));
         
         stock.cancelReservation(reservationId);        

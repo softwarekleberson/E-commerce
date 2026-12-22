@@ -89,6 +89,9 @@ public class Stock {
 
 	public void confirmOrder(String productId, String reservationId) {
 		Reservations reservation = getReservationId(reservationId);
+		if (reservation.getReserveStatus() != ReserveStatus.ACTIVE) {
+			throw new IllegalReservationException("Only an active reservation can be confirmed");
+		}
 		reservation.confirmOrder();
 
 		this.totalQuantity -= reservation.getQuantity();

@@ -11,6 +11,7 @@ import com.cleancode.ecommerce.product.domain.repository.ProductRepository;
 import com.cleancode.ecommerce.shared.kernel.exception.IllegalDomainException;
 import com.cleancode.ecommerce.stock.domain.Stock;
 import com.cleancode.ecommerce.stock.domain.repository.StockRepository;
+import org.springframework.transaction.annotation.Transactional;
 
 public class CartCatalogIntegrationServiceImpl implements CartCatalogIntegrationService {
 
@@ -49,8 +50,9 @@ public class CartCatalogIntegrationServiceImpl implements CartCatalogIntegration
     }
 
     @Override
+	@Transactional
     public ProductReservationResult reserveStock(String productId, int quantity, String customerId, String cartId) {
-        Stock stock = stockRepository.getStock(productId)
+        Stock stock = stockRepository.getStockForUpdate(productId)
                 .orElseThrow(() -> new IllegalDomainException("Stock for product id: " + productId + " not found"));
 
         var stockAfterReservation = validateProductHasStock.reserve(stock, quantity, customerId, cartId);

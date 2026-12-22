@@ -7,8 +7,7 @@ import org.springframework.context.annotation.Configuration;
 
 import com.cleancode.ecommerce.cart.domain.repository.CartRepository;
 import com.cleancode.ecommerce.customer.domain.customer.repository.CustomerRepository;
-import com.cleancode.ecommerce.event.order.EventTransportPublisher;
-import com.cleancode.ecommerce.order.domain.repository.OrderRepository;
+import com.cleancode.ecommerce.event.checkout.CheckoutEventPublisher;
 import com.cleancode.ecommerce.order.domain.shipping.ExpensiveShippingStrategy;
 import com.cleancode.ecommerce.order.domain.shipping.FreeShippingStrategy;
 import com.cleancode.ecommerce.order.domain.shipping.ShippingCostStrategy;
@@ -28,8 +27,6 @@ import com.cleancode.ecommerce.payment.application.usecase.CardPayment;
 import com.cleancode.ecommerce.payment.application.usecase.TwoCardsPayment;
 import com.cleancode.ecommerce.payment.application.usecase.VoucherPayment;
 import com.cleancode.ecommerce.payment.application.usecase.contract.PaymentMethod;
-import com.cleancode.ecommerce.payment.domain.repository.PaymentRepository;
-import com.cleancode.ecommerce.stock.application.usecase.contract.ConfirmStockReservations;
 import com.cleancode.ecommerce.voucher.domain.repository.VoucherRepository;
 
 @Configuration
@@ -37,11 +34,10 @@ public class PaymentConfig {
 
 	@Bean
 	public Checkout checkout(CustomerRepository customerRepository, CartRepository cartRepository,
-			ConfirmStockReservations confirmStockReservations, PaymentRepository paymentRepository,OrderRepository orderRepository,
-			PaymentMethodFactory paymentMethodFactory, EventTransportPublisher eventTransportPublisher,
+			PaymentMethodFactory paymentMethodFactory, CheckoutEventPublisher checkoutEventPublisher,
 			ShippingCostStrategyFactory shippingStrategyFactory) {
-		return new CheckoutImpl(customerRepository, cartRepository, confirmStockReservations, paymentRepository,
-				orderRepository ,paymentMethodFactory, eventTransportPublisher, shippingStrategyFactory);
+		return new CheckoutImpl(customerRepository, cartRepository, paymentMethodFactory,
+				checkoutEventPublisher, shippingStrategyFactory);
 	}
 
 	@Bean public ShippingCostStrategy freeShippingStrategy() { return new FreeShippingStrategy(); }
